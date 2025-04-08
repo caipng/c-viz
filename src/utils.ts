@@ -73,8 +73,16 @@ export function checkValidByte(i: number) {
   );
 }
 
-export function mod(a: bigint, b: bigint): bigint {
-  return ((a % b) + b) % b;
+export function mod(a: number, b: number): number;
+export function mod(a: bigint, b: bigint): bigint;
+export function mod(a: any, b: any): any {
+  if (typeof a === 'bigint' && typeof b === 'bigint') {
+    return ((a % b) + b) % b;
+  }
+  if (typeof a === 'number' && typeof b === 'number') {
+    return ((a % b) + b) % b;
+  }
+  throw new TypeError("mod() arguments must both be bigint or number");
 }
 
 export function decimalAddressToHex(addr: number) {

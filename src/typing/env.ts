@@ -46,11 +46,14 @@ export class TypeEnv {
   }
 
   getIdentifierTypeInfo(id: Identifier, isTypedef: boolean = false): TypeInfo {
+    // console.log(id, isTypedef);
     for (let i = this.env.length - 1; i >= 0; i--) {
       if (id in this.env[i]) {
         const [t, b] = this.env[i][id];
         if (isTypedef && !b) throw "identifier " + id + " does not name a type";
         if (!isTypedef && b) throw "identifier " + id + " is a typedef";
+
+        // console.log("HERE", this.env[i]);
         return t;
       }
     }

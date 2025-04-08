@@ -1,6 +1,7 @@
 import {
   BaseNode,
   CastExpressionNode,
+  FloatingConstant,
   InitializerList,
   IterationStatement,
   IterationStatementDoWhile,
@@ -11,6 +12,7 @@ import {
   TypeSpecifier,
   TypedCastExpressionNode,
   TypedDesignator,
+  TypedFloatConstant,
   TypedInitializerList,
   TypedIterationStatement,
   TypedIterationStatementDoWhile,
@@ -26,6 +28,7 @@ import {
   UnaryExpressionSizeof,
   isArrayDesignator,
   isCastExpressionNode,
+  isFloatingConstant,
   isInitializerList,
   isIntegerConstant,
   isIterationStatement,
@@ -37,6 +40,7 @@ import {
   isTypeName,
   isTypeSpecifier,
   isTypedArraySubscriptingOp,
+  isTypedFloatConstant,
   isTypedIntegerConstant,
   isUnaryExpressionSizeof,
 } from "./../ast/types";
@@ -158,6 +162,8 @@ import {
   Structure,
   unsignedInt,
   Type,
+  isFloat,
+  float,
 } from "./types";
 import {
   checkSimpleAssignmentConstraint,
@@ -268,8 +274,9 @@ const typeDeclaration = (
   typeCheck(t, () => {
     const storageClassSpecifiers = t.specifiers.filter(isStorageClassSpecifier);
     const typeSpecifiers = t.specifiers.filter(isTypeSpecifier);
-    // this is evaluated for side effects (declaring struct tags)
+    // console.log("Type declaration", t, env);
     getTypeInfoFromSpecifiers(typeSpecifiers, env);
+
     if (storageClassSpecifiers.length > 0) {
       if (storageClassSpecifiers.length > 1)
         throw "multiple typedef specifiers";
@@ -352,6 +359,7 @@ const typeInitializer = (
   targetType: ObjectTypeInfo,
 ): TypedInitializer =>
   typeCheck(t, () => {
+    // console.log("im fucked", t, targetType);
     if (isScalarType(targetType)) {
       let e: AssignmentExpression;
       if (isInitializerList(t)) {
@@ -445,6 +453,7 @@ const typeCompoundStatement = (
   env: TypeEnv,
 ): TypedCompoundStatement =>
   typeCheck(t, () => {
+    // console.log("compound statement", t, env);
     // env.enterBlock should be called before this function is called
     // env.exitBlock should be called after this function returns
     return { ...t, value: t.value.map((i) => typeBlockItem(i, env)) };
@@ -452,7 +461,10 @@ const typeCompoundStatement = (
 
 const typeBlockItem = (t: BlockItem, env: TypeEnv): TypedBlockItem =>
   typeCheck(t, () => {
-    if (isDeclaration(t)) return typeDeclaration(t, env);
+    // console.log("block item", t, env);
+    if (isDeclaration(t)) {
+      return typeDeclaration(t, env);
+    }
     return typeStatement(t, env);
   });
 
@@ -1061,7 +1073,11 @@ const typeUnaryExpressionNode = (
       case "-": {
         if (!isArithmeticType(t0))
           throw "operand of + or - must be of arithmetic type";
-        exprType = { typeInfo: applyIntegerPromotions(t0), lvalue: false };
+        if (isFloat(t0)) {
+          exprType = { typeInfo: t0, lvalue: false };
+        } else {
+          exprType = { typeInfo: applyIntegerPromotions(t0), lvalue: false };
+        }
         break;
       }
       case "~": {
@@ -1260,9 +1276,21 @@ const typePrimaryExprParenthesis = (
   });
 
 const typeConstant = (t: Constant): TypedConstant => {
+  // console.log("type constant", t);
   if (isIntegerConstant(t)) return typeIntegerConstant(t);
+  if (isFloatingConstant(t)) return typeFloatConstant(t);
   return t;
 };
+
+const typeFloatConstant = (t: FloatingConstant): TypedFloatConstant =>
+  typeCheck<TypedFloatConstant>(t, () => {
+    return {
+      ...t,
+      type: "FloatConstant",
+      typeInfo: float(),
+      lvalue: false,
+    }
+  });
 
 const typeIntegerConstant = (t: IntegerConstant): TypedIntegerConstant =>
   typeCheck(t, () => {

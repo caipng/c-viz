@@ -3,6 +3,10 @@ import { roundUpM } from "../utils";
 import {
   CHAR_ALIGN,
   CHAR_SIZE,
+  DOUBLE_ALIGN,
+  DOUBLE_SIZE,
+  FLOAT_ALIGN,
+  FLOAT_SIZE,
   INT_ALIGN,
   INT_SIZE,
   LLONG_ALIGN,
@@ -39,6 +43,10 @@ export enum Type {
   LongLongInt = "long long",
   UnsignedLongLongInt = "unsigned long long",
 
+  Float = "float",
+  Double = "double",
+  LongDouble = "long double",
+
   Void = "void",
 
   Array = "arr",
@@ -73,6 +81,8 @@ export type ObjectType =
   | Type.UnsignedLongInt
   | Type.LongLongInt
   | Type.UnsignedLongLongInt
+  | Type.Float
+  | Type.Double
   | Type.Array
   | Type.Structure
   | Type.Pointer
@@ -139,10 +149,10 @@ export type IntegerType = Char | SignedIntegerType | UnsignedIntegerType;
 export const isIntegerType = (t: TypeInfo): t is IntegerType =>
   isChar(t) || isSignedIntegerType(t) || isUnsignedIntegerType(t);
 
-export type ArithmeticType = IntegerType;
+export type ArithmeticType = IntegerType | FloatDataType;
 
 export const isArithmeticType = (t: TypeInfo): t is ArithmeticType =>
-  isIntegerType(t);
+  isIntegerType(t) || isFloat(t);
 
 export type ScalarType = ArithmeticType | Pointer;
 
@@ -158,6 +168,37 @@ export const isAggregateType = (t: TypeInfo): t is AggregateType =>
   isArray(t) || isStructure(t);
 
 export type DerviedDeclaratorType = Array | FunctionType | Pointer;
+
+export interface Float extends ObjectTypeInfo {
+  type: Type.Float;
+  size: typeof FLOAT_SIZE;
+  alignment: typeof FLOAT_ALIGN
+}
+
+export const float = (): Float => ({
+  type: Type.Float,
+  size: FLOAT_SIZE,
+  alignment: FLOAT_ALIGN,
+  isCompatible: (other: TypeInfo) => {
+    return isFloat(other);
+  }
+})
+
+export interface Double extends ObjectTypeInfo {
+  type: Type.Double;
+  size: typeof DOUBLE_SIZE;
+  alignment: typeof DOUBLE_ALIGN
+}
+
+export type FloatDataType = Float;
+
+export const isFloat = (t: TypeInfo): t is FloatDataType =>
+  t.type === Type.Float;
+
+export const getIntegerVersion = (t: FloatDataType): IntegerType => {
+  if (isFloat(t)) return int();
+  throw new Error("unrecognized float type");
+}
 
 // maximum recursion depth for isCompatible checks to deal with cyclic types
 export const COMPATIBLE_CHECK_MAX_DEPTH = 32;

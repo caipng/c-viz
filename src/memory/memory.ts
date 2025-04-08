@@ -1,10 +1,11 @@
+import { Type } from "js-yaml";
 import { Endianness, MemoryConfig, MemoryRegionConfig } from "../config";
 import {
   EffectiveTypeTable,
   EffectiveTypeTableEntry,
   NO_EFFECTIVE_TYPE,
 } from "../interpreter/effectiveTypeTable";
-import { BIGINT_TO_BYTES } from "../typing/representation";
+import { BIGINT_TO_BYTES, FLOAT_TO_BYTES } from "../typing/representation";
 import {
   ObjectTypeInfo,
   ScalarType,
@@ -81,6 +82,9 @@ export class Memory {
   }
 
   private getMemoryRegion(address: number): MemoryRegion {
+    // console.log(address);
+    // console.log("ASDASDAS");
+
     for (const region of Object.values(this.segments)) {
       if (region.containsAddress(address)) return region;
     }
@@ -169,12 +173,13 @@ export class Memory {
 
   public setScalar(
     address: number,
-    i: bigint,
+    i: bigint | number,
     t: ScalarType,
     e: Endianness = "little",
     readonly: boolean = false,
     executable: boolean = false,
   ): void {
+    // console.log(address, i, t, e);
     const bytes = BIGINT_TO_BYTES[t.type](i, e);
     this.setObjectBytes(address, bytes, t, readonly, executable);
   }

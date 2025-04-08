@@ -18,6 +18,9 @@ import {
   unsignedLongInt,
   unsignedLongLongInt,
   UnsignedInt,
+  ArithmeticType,
+  isFloat,
+  float,
 } from "./types";
 
 export const INTEGRAL_TYPE_TO_CONVERSION_RANK: Record<
@@ -76,9 +79,13 @@ export const applyIntegerPromotions = <T extends IntegerType>(
 };
 
 export const applyUsualArithmeticConversions = (
-  t: IntegerType,
-  u: IntegerType,
-): IntegerType => {
+  t: ArithmeticType,
+  u: ArithmeticType,
+): ArithmeticType => {
+  if (isFloat(t) || isFloat(u)) {
+    return float();
+  }
+
   t = applyIntegerPromotions(t);
   u = applyIntegerPromotions(u);
   if (t.type === u.type) return t;

@@ -16,7 +16,7 @@ export default {
   typeCheck(t: TranslationUnit): TypedTranslationUnit {
     return typeTranslationUnit(t);
   },
-  run(source: string, config: Partial<RuntimeConfig> = {}): Runtime {
+  run(source:string, config: Partial<RuntimeConfig> = {}): Runtime {
     const program = this.parseProgram(source);
     const typedTranslationUnit = this.typeCheck(program);
     const c: RuntimeConfig = { ...DEFAULT_CONFIG, ...config };

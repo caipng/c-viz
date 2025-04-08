@@ -58,7 +58,8 @@ export type ASTNode =
   | PrimaryExprConstant
   | PrimaryExprString
   | PrimaryExprParenthesis
-  | IntegerConstant;
+  | IntegerConstant
+  | FloatingConstant;
 
 export type TypedASTNode =
   | TypedTranslationUnit
@@ -169,6 +170,7 @@ export type TypeSpecifier =
   | "long"
   | "signed"
   | "unsigned"
+  | "float"
   | "_Bool"
   | StructSpecifier
   | TypedefName;
@@ -1003,9 +1005,9 @@ export interface TypedPrimaryExprParenthesis extends TypedExpressionBaseNode {
 
 export type Identifier = string;
 
-export type Constant = IntegerConstant | CharacterConstant;
+export type Constant = FloatingConstant | IntegerConstant | CharacterConstant;
 
-export type TypedConstant = TypedIntegerConstant | CharacterConstant;
+export type TypedConstant = TypedFloatConstant | TypedIntegerConstant | CharacterConstant;
 
 export interface IntegerConstant extends BaseNode {
   type: "IntegerConstant";
@@ -1014,8 +1016,26 @@ export interface IntegerConstant extends BaseNode {
   isDecimal: boolean;
 }
 
-export const isIntegerConstant = (i: Constant): i is IntegerConstant =>
-  isObject(i);
+export interface FloatingConstant extends BaseNode {
+  type: "FloatingConstant";
+  value: number;
+  isDecimal: boolean;
+}
+
+export const isFloatingConstant = (i: Constant): i is FloatingConstant => (
+  typeof i === "object" &&
+  i !== null &&
+  "type" in i &&
+  i.type === "FloatingConstant"
+);
+
+export const isIntegerConstant = (i: Constant): i is IntegerConstant => (
+  typeof i === "object" &&
+  i !== null &&
+  "type" in i &&
+  i.type === "IntegerConstant"
+);
+
 
 export interface TypedIntegerConstant extends TypedExpressionBaseNode {
   type: "IntegerConstant";
@@ -1023,9 +1043,29 @@ export interface TypedIntegerConstant extends TypedExpressionBaseNode {
   typeInfo: ScalarType;
 }
 
+export interface TypedFloatConstant extends TypedExpressionBaseNode {
+  type: "FloatConstant";
+  value: number;
+  typeInfo: ScalarType;
+}
+
 export const isTypedIntegerConstant = (
   expr: TypedConstant,
-): expr is TypedIntegerConstant => isObject(expr);
+): expr is TypedIntegerConstant => (
+  typeof expr === "object" &&
+  expr !== null &&
+  "type" in expr &&
+  expr.type === "IntegerConstant"
+);
+
+export const isTypedFloatConstant = (
+  expr: TypedConstant,
+): expr is TypedFloatConstant => (
+  typeof expr === "object" &&
+  expr !== null &&
+  "type" in expr &&
+  expr.type === "FloatConstant"
+);
 
 export interface IntegerConstantSuffix {
   unsigned?: true;

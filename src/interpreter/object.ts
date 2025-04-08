@@ -12,7 +12,7 @@ import { ObjectTypeInfo } from "../typing/types";
 import { checkValidByte, decimalAddressToHex } from "../utils";
 import { Memory } from "../memory/memory";
 import { Endianness } from "../config";
-import { bytesToBigint } from "../typing/representation";
+import { bytesToBigint, bytesToNumber } from "../typing/representation";
 
 interface Identifiable {
   identifier: Identifier;
@@ -132,7 +132,7 @@ export const stringify = (
   if (bytes.length !== t.size)
     throw new Error("number of bytes do not match type given");
   if (isScalarType(t)) {
-    const n = bytesToBigint(bytes, isSigned(t), endianness);
+    const n = bytesToNumber(t, bytes, isSigned(t), endianness);
     if (isChar(t)) return "'" + encodeURI(String.fromCharCode(Number(n))) + "'";
     if (isPointer(t)) {
       if (n === BigInt(0)) return "NULL";
