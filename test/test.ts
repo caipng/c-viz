@@ -6,7 +6,7 @@ import { describe, it } from "mocha";
 import "../src/types";
 
 const TEST_FOLDER_PATH = "./test/";
-// const TEST_OUTPUT_PATH = TEST_FOLDER_PATH + "out/";
+const TEST_OUTPUT_PATH = TEST_FOLDER_PATH + "out/";
 
 interface TestCase {
   in?: string;
@@ -36,7 +36,11 @@ const tests = load(
 
 const run = (source: string): number => {
   const rt = cviz.run(source)
-  while (rt.exitCode === undefined) rt.next();
+  while (rt.exitCode === undefined) {
+    // detect print statements
+    // console.log(rt.stdout);
+    rt.next()
+  };
   return rt.exitCode;
 }
 
@@ -56,6 +60,8 @@ for (const [testName, testSuite] of Object.entries(tests)) {
           assert.throws(() => run(source), Error) 
         } else {
           const out = run(source);
+          console.log(out);
+          console.log(expectedOutput);
           // writeFileSync(
           //   TEST_OUTPUT_PATH + testName + i + ".json",
           //   JSON.stringify(out),

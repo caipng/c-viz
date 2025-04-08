@@ -3,7 +3,7 @@ import { NO_EFFECTIVE_TYPE } from "./interpreter/effectiveTypeTable";
 import { TemporaryObject, stringify } from "./interpreter/object";
 import { Runtime } from "./interpreter/runtime";
 import { StashItem, isTemporaryObject } from "./interpreter/stash";
-import { BIGINT_TO_BYTES, bytesToBigint } from "./typing/representation";
+import { BIGINT_TO_BYTES, bytesToBigint, bytesToNumber } from "./typing/representation";
 import {
   FunctionType,
   Type,
@@ -80,6 +80,8 @@ export const BUILTIN_FUNCTIONS: Record<Identifier, BuiltinFunction> = {
       if (args.length !== 1) throw "expected 1 arg for print";
       const o = args[0];
       if (!isTemporaryObject(o)) throw "expected object for print";
+      const some = stringify(o.bytes, o.typeInfo, rt.config.endianness);
+      
       rt.appendToStdout(
         stringify(o.bytes, o.typeInfo, rt.config.endianness) + "\n",
       );

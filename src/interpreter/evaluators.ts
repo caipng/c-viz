@@ -5,6 +5,7 @@ import {
   int,
   isArithmeticType,
   isArray,
+  isFloat,
   isIntegerType,
   isObjectTypeInfo,
   isPointer,
@@ -54,6 +55,7 @@ import {
   TypedIterationStatementWhile,
   TypedIterationStatementFor,
   TYPED_CONSTANT_ONE,
+  isTypedFloatConstant,
 } from "../ast/types";
 import {
   ArithmeticConversionInstruction,
@@ -93,7 +95,7 @@ import {
 import { Type, isFunction } from "../typing/types";
 import { Runtime } from "./runtime";
 import { FunctionDesignator, RuntimeObject, TemporaryObject } from "./object";
-import { BIGINT_TO_BYTES, bytesToBigint } from "../typing/representation";
+import { BIGINT_TO_BYTES, bytesToBigint, bytesToNumber, FLOAT_TO_BYTES } from "../typing/representation";
 import { isTemporaryObject } from "./stash";
 import {
   applyUsualArithmeticConversions,
@@ -363,6 +365,7 @@ export const ASTNodeEvaluator: {
     const addr = Number(
       bytesToBigint(o.bytes, isSigned(o.typeInfo), rt.config.endianness),
     );
+    // console.log("ADDRESS ", addr);
     if (!evaluateAsLvalue) {
       const bytes = rt.memory.getObjectBytes(addr + relAddr, typeInfo);
       rt.stash.push(
@@ -473,7 +476,27 @@ export const ASTNodeEvaluator: {
     rt: Runtime,
     { value: v }: TypedPrimaryExprConstant,
   ) => {
-    if (!isTypedIntegerConstant(v)) {
+    // console.log(v);
+    // console.log("LONMEMAY");
+
+    if (isTypedIntegerConstant(v)) {
+      const { typeInfo, value } = v;
+
+      const bytes = BIGINT_TO_BYTES[typeInfo.type](value, rt.config.endianness);
+      const t = new TemporaryObject(typeInfo, bytes);
+      rt.stash.pushWithoutConversions(t);
+
+    } else if (isTypedFloatConstant(v)) {
+      const { typeInfo, value } = v;
+      if (!isFloat(typeInfo)) {
+        throw new Error("expected float type");
+      }
+
+      const bytes = FLOAT_TO_BYTES[typeInfo.type](value, rt.config.endianness);
+      const t = new TemporaryObject(typeInfo, bytes);
+      rt.stash.pushWithoutConversions(t);
+
+    } else if (!isTypedIntegerConstant(v)) {
       const bytes = BIGINT_TO_BYTES[Type.Int](
         BigInt(v.charCodeAt(0)),
         rt.config.endianness,
@@ -482,10 +505,6 @@ export const ASTNodeEvaluator: {
       rt.stash.pushWithoutConversions(t);
       return;
     }
-    const { typeInfo, value } = v;
-    const bytes = BIGINT_TO_BYTES[typeInfo.type](value, rt.config.endianness);
-    const t = new TemporaryObject(typeInfo, bytes);
-    rt.stash.pushWithoutConversions(t);
   },
   PrimaryExprString: () => {
     throw new Error("not implemented");
@@ -549,14 +568,18 @@ export const instructionEvaluator: {
     switch (op) {
       case "+":
       case "-": {
-        if (!(isTemporaryObject(v) && isIntegerType(v.typeInfo)))
+        if (!(isTemporaryObject(v) && (isIntegerType(v.typeInfo) || isFloat(v.typeInfo))))
           throw new Error("operand of unary +/- should be an integer value");
-        let n = bytesToBigint(
+        
+        let n = bytesToNumber(
+          v.typeInfo,
           v.bytes,
           isSigned(v.typeInfo),
           rt.config.endianness,
         );
+        console.log("NEGATE SHIT", n);
         if (op === "-") n = -n;
+
         rt.stash.pushWithoutConversions(
           new TemporaryObject(
             v.typeInfo,
@@ -568,7 +591,8 @@ export const instructionEvaluator: {
       case "!": {
         if (!(isTemporaryObject(v) && isScalarType(v.typeInfo)))
           throw new Error("operand of ! should be of scalar type");
-        let n = bytesToBigint(
+        let n = bytesToNumber(
+          v.typeInfo,
           v.bytes,
           isSigned(v.typeInfo),
           rt.config.endianness,
@@ -589,7 +613,11 @@ export const instructionEvaluator: {
         if (!(isTemporaryObject(v) && isPointer(v.typeInfo)))
           throw new Error("operand of * should have pointer type");
         const addr = Number(
-          bytesToBigint(v.bytes, isSigned(v.typeInfo), rt.config.endianness),
+          bytesToBigint(
+            v.bytes,
+            isSigned(v.typeInfo),
+            rt.config.endianness
+          ),
         );
         const pt = v.typeInfo.referencedType;
         if (isObjectTypeInfo(pt)) {
@@ -631,15 +659,26 @@ export const instructionEvaluator: {
         let res: TemporaryObject | undefined = undefined;
 
         if (isArithmeticType(t0) && isArithmeticType(t1)) {
-          let l = bytesToBigint(lo.bytes, isSigned(t0), rt.config.endianness);
-          let r = bytesToBigint(ro.bytes, isSigned(t1), rt.config.endianness);
+          let l = bytesToNumber(lo.typeInfo, lo.bytes, isSigned(t0), rt.config.endianness);
+          let r = bytesToNumber(ro.typeInfo, ro.bytes, isSigned(t1), rt.config.endianness);
           const ct = applyUsualArithmeticConversions(t0, t1);
-          l = convertValue(l, ct, rt.config.endianness);
-          r = convertValue(r, ct, rt.config.endianness);
-          res = new TemporaryObject(
-            ct,
-            BIGINT_TO_BYTES[ct.type](l + r, rt.config.endianness),
-          );
+          let resultValue: number | bigint;
+
+          if (isFloat(lo.typeInfo) || isFloat(ro.typeInfo)) {
+            const left = typeof l === "bigint" ? Number(l) : l;
+            const right = typeof r === "bigint" ? Number(r) : r;
+            resultValue = left + right;
+            res = new TemporaryObject(
+              ct,
+              BIGINT_TO_BYTES[ct.type](resultValue, rt.config.endianness),
+            );
+          } else {
+            resultValue = (l as bigint) + (r as bigint);
+            res = new TemporaryObject(
+              ct,
+              BIGINT_TO_BYTES[ct.type](resultValue, rt.config.endianness),
+            );
+          }
         }
         if (
           isPointer(t0) &&
@@ -688,14 +727,23 @@ export const instructionEvaluator: {
         let res: TemporaryObject | undefined = undefined;
 
         if (isArithmeticType(t0) && isArithmeticType(t1)) {
-          let l = bytesToBigint(lo.bytes, isSigned(t0), rt.config.endianness);
-          let r = bytesToBigint(ro.bytes, isSigned(t1), rt.config.endianness);
+          let l = bytesToNumber(lo.typeInfo, lo.bytes, isSigned(t0), rt.config.endianness);
+          let r = bytesToNumber(ro.typeInfo, ro.bytes, isSigned(t1), rt.config.endianness);
           const ct = applyUsualArithmeticConversions(t0, t1);
-          l = convertValue(l, ct, rt.config.endianness);
-          r = convertValue(r, ct, rt.config.endianness);
+          l = convertValue(lo.typeInfo, l, ct, rt.config.endianness);
+          r = convertValue(ro. typeInfo, r, ct, rt.config.endianness);
+
+          let resultValue: number | bigint;
+          if (isFloat(lo.typeInfo) || isFloat(ro.typeInfo)) {
+            const left = typeof l === "bigint" ? Number(l) : l;
+            const right = typeof r === "bigint" ? Number(r) : r;
+            resultValue = left - right;
+          } else {
+            resultValue = (l as bigint) - (r as bigint);
+          }
           res = new TemporaryObject(
             ct,
-            BIGINT_TO_BYTES[ct.type](l - r, rt.config.endianness),
+            BIGINT_TO_BYTES[ct.type](resultValue, rt.config.endianness),
           );
         }
         if (
@@ -704,10 +752,10 @@ export const instructionEvaluator: {
           isIntegerType(t1)
         ) {
           const iv = Number(
-            bytesToBigint(ro.bytes, isSigned(t1), rt.config.endianness),
+            bytesToNumber(ro.typeInfo, ro.bytes, isSigned(t1), rt.config.endianness),
           );
           const pv = Number(
-            bytesToBigint(lo.bytes, isSigned(t0), rt.config.endianness),
+            bytesToNumber(lo.typeInfo, lo.bytes, isSigned(t0), rt.config.endianness),
           );
           res = new TemporaryObject(
             t0,
@@ -723,10 +771,10 @@ export const instructionEvaluator: {
           isIntegerType(t0)
         ) {
           const pv = Number(
-            bytesToBigint(ro.bytes, isSigned(t1), rt.config.endianness),
+            bytesToNumber(ro.typeInfo, ro.bytes, isSigned(t1), rt.config.endianness),
           );
           const iv = Number(
-            bytesToBigint(lo.bytes, isSigned(t0), rt.config.endianness),
+            bytesToNumber(lo.typeInfo, lo.bytes, isSigned(t0), rt.config.endianness),
           );
           res = new TemporaryObject(
             t1,
@@ -746,23 +794,41 @@ export const instructionEvaluator: {
       case "%": {
         if (!(isArithmeticType(t0) && isArithmeticType(t1)))
           throw new Error("expected arithmetic types for *, / or %");
-        let l = bytesToBigint(lo.bytes, isSigned(t0), rt.config.endianness);
-        let r = bytesToBigint(ro.bytes, isSigned(t1), rt.config.endianness);
+        let l = bytesToNumber(lo.typeInfo, lo.bytes, isSigned(t0), rt.config.endianness);
+        let r = bytesToNumber(ro.typeInfo, ro.bytes, isSigned(t1), rt.config.endianness);
         const ct = applyUsualArithmeticConversions(t0, t1);
-        l = convertValue(l, ct, rt.config.endianness);
-        r = convertValue(r, ct, rt.config.endianness);
-        let res: bigint;
+        l = convertValue(lo.typeInfo, l, ct, rt.config.endianness);
+        r = convertValue(ro.typeInfo, r, ct, rt.config.endianness);
+        let res: bigint | number;
         switch (op) {
           case "*": {
-            res = l * r;
+            if (isFloat(lo.typeInfo) || isFloat(ro.typeInfo)) {
+              const left = typeof l === "bigint" ? Number(l) : l;
+              const right = typeof r === "bigint" ? Number(r) : r;
+              res = left * right;
+            } else {
+              res = (l as bigint) * (r as bigint);
+            }
             break;
           }
           case "/": {
-            res = l / r;
+            if (isFloat(lo.typeInfo) || isFloat(ro.typeInfo)) {
+              const left = typeof l === "bigint" ? Number(l) : l;
+              const right = typeof r === "bigint" ? Number(r) : r;
+              res = left / right;
+            } else {
+              res = (l as bigint) / (r as bigint);
+            }
             break;
           }
           case "%": {
-            res = l % r;
+            if (isFloat(lo.typeInfo) || isFloat(ro.typeInfo)) {
+              const left = typeof l === "bigint" ? Number(l) : l;
+              const right = typeof r === "bigint" ? Number(r) : r;
+              res = left % right;
+            } else {
+              res = (l as bigint) % (r as bigint);
+            }
             break;
           }
         }
@@ -776,11 +842,11 @@ export const instructionEvaluator: {
         let isTruthy: boolean | undefined = undefined;
 
         if (isArithmeticType(t0) && isArithmeticType(t1)) {
-          let l = bytesToBigint(lo.bytes, isSigned(t0), rt.config.endianness);
-          let r = bytesToBigint(ro.bytes, isSigned(t1), rt.config.endianness);
+          let l = bytesToNumber(lo.typeInfo, lo.bytes, isSigned(t0), rt.config.endianness);
+          let r = bytesToNumber(ro.typeInfo, ro.bytes, isSigned(t1), rt.config.endianness);
           const ct = applyUsualArithmeticConversions(t0, t1);
-          l = convertValue(l, ct, rt.config.endianness);
-          r = convertValue(r, ct, rt.config.endianness);
+          l = convertValue(lo.typeInfo, l, ct, rt.config.endianness);
+          r = convertValue(ro.typeInfo, r, ct, rt.config.endianness);
           switch (op) {
             case "==": {
               isTruthy = l == r;
@@ -794,8 +860,8 @@ export const instructionEvaluator: {
         }
 
         if (isScalarType(t0) && isScalarType(t1)) { // TODO: improve type checking here for this (supposed to be ptrs)
-          const l = bytesToBigint(lo.bytes, isSigned(t0), rt.config.endianness);
-          const r = bytesToBigint(ro.bytes, isSigned(t1), rt.config.endianness);
+          const l = bytesToNumber(lo.typeInfo, lo.bytes, isSigned(t0), rt.config.endianness);
+          const r = bytesToNumber(ro.typeInfo, ro.bytes, isSigned(t1), rt.config.endianness);
           switch (op) {
             case "==": {
               isTruthy = l == r;
@@ -825,11 +891,11 @@ export const instructionEvaluator: {
         let isTruthy: boolean | undefined = undefined;
 
         if (isArithmeticType(t0) && isArithmeticType(t1)) {
-          let l = bytesToBigint(lo.bytes, isSigned(t0), rt.config.endianness);
-          let r = bytesToBigint(ro.bytes, isSigned(t1), rt.config.endianness);
+          let l = bytesToNumber(lo.typeInfo, lo.bytes, isSigned(t0), rt.config.endianness);
+          let r = bytesToNumber(ro.typeInfo, ro.bytes, isSigned(t1), rt.config.endianness);
           const ct = applyUsualArithmeticConversions(t0, t1);
-          l = convertValue(l, ct, rt.config.endianness);
-          r = convertValue(r, ct, rt.config.endianness);
+          l = convertValue(lo.typeInfo, l, ct, rt.config.endianness);
+          r = convertValue(ro.typeInfo, r, ct, rt.config.endianness);
           switch (op) {
             case "<": {
               isTruthy = l < r;
@@ -874,8 +940,8 @@ export const instructionEvaluator: {
         let isTruthy: boolean | undefined = undefined;
 
         if (isScalarType(t0) && isScalarType(t1)) {
-          const l = bytesToBigint(lo.bytes, isSigned(t0), rt.config.endianness);
-          const r = bytesToBigint(ro.bytes, isSigned(t1), rt.config.endianness);
+          const l = bytesToNumber(lo.typeInfo, lo.bytes, isSigned(t0), rt.config.endianness);
+          const r = bytesToNumber(ro.typeInfo, ro.bytes, isSigned(t1), rt.config.endianness);
           switch (op) {
             case "&&": {
               isTruthy = (l !== BigInt(0)) && (r !== BigInt(0));
@@ -936,13 +1002,15 @@ export const instructionEvaluator: {
       )
     ) {
       if (isScalarType(typeInfo) && isScalarType(o.typeInfo)) {
-        const n = bytesToBigint(
+        const n = bytesToNumber(
+          o.typeInfo,
           o.bytes,
           isSigned(o.typeInfo),
           rt.config.endianness,
         );
         rt.memory.setScalar(address, n, typeInfo, rt.config.endianness);
         rt.initTable.add(address, typeInfo);
+        
         rt.stash.pushWithoutConversions(
           new TemporaryObject(
             typeInfo,
@@ -984,7 +1052,8 @@ export const instructionEvaluator: {
     const o = rt.stash.pop();
     if (!(isTemporaryObject(o) && isIntegerType(o.typeInfo)))
       throw new Error("exit code should be integer type");
-    const n = bytesToBigint(
+    const n = bytesToNumber(
+      o.typeInfo, 
       o.bytes,
       isSigned(o.typeInfo),
       rt.config.endianness,
@@ -1044,6 +1113,7 @@ export const instructionEvaluator: {
 
     for (let i = 0; i < arity; i++) {
       const { identifier, type: typeInfo } = fnType.parameterTypes[i];
+
       if (!identifier) throw new Error("parameter missing identifier");
 
       const address = rt.stack.rbp + frame[identifier].address;
@@ -1164,7 +1234,7 @@ export const instructionEvaluator: {
       rt.config.endianness,
     );
 
-    let res: bigint | null = null;
+    let res: bigint | number | null = null;
     if (
       checkSimpleAssignmentConstraint(
         targetType,
@@ -1252,12 +1322,13 @@ export const instructionEvaluator: {
 };
 
 const convertValue = (
-  i: bigint,
+  typeInfo: ObjectTypeInfo,
+  i: bigint | number,
   t: ScalarType,
   e: Endianness = "little",
-): bigint => {
+): bigint | number => {
   const bytes = BIGINT_TO_BYTES[t.type](i, e);
-  return bytesToBigint(bytes, isSigned(t), e);
+  return bytesToNumber(typeInfo, bytes, isSigned(t), e);
 };
 
 const evaluateInitializer = (

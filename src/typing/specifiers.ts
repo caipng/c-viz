@@ -46,10 +46,14 @@ import {
   unsignedLongLongInt,
   unsignedShortInt,
   voidType,
+  float,
+  Float,
 } from "./types";
 import { constructType } from "./utils";
 
-export const TYPE_SPECIFIER_TO_TYPE_INFO: Record<string, IntegerType | Void> = {
+
+
+export const TYPE_SPECIFIER_TO_TYPE_INFO: Record<string, IntegerType | Void | Float> = {
   void: voidType(),
 
   char: char(),
@@ -69,6 +73,8 @@ export const TYPE_SPECIFIER_TO_TYPE_INFO: Record<string, IntegerType | Void> = {
   int: int(),
   signed: int(),
   "signed int": int(),
+
+  float: float(),
 
   unsigned: unsignedInt(),
   "unsigned int": unsignedInt(),
@@ -144,6 +150,9 @@ export const getTypeInfoFromSpecifiers = (
   env: TypeEnv | null = null,
   allowEmptyStructSpecifier: boolean = false,
 ): TypeInfo => {
+  // console.log("Type specifiers: ", ls);
+  // console.log("env", env);
+
   if (ls.length === 0) throw "at least one type specifier must be given";
 
   const n = ls.reduce((A, i) => (isStructSpecifier(i) ? A + 1 : A), 0);
@@ -163,7 +172,8 @@ export const getTypeInfoFromSpecifiers = (
       return TYPE_SPECIFIER_TO_TYPE_INFO[specifier];
     }
   }
-
+  // console.log(s);
+  
   if (!env) throw "unknown type specifiers";
   if (ls.length > 1)
     throw "more than 1 typedef specified or unknown type specifiers";

@@ -19,6 +19,9 @@
     if (isObject(value)) {
       return { ...node, ...value };
     }
+    const some = { ...node, value };
+    // console.log("MAKE NODE");
+    // console.log(some);
     return { ...node, value };
   }
 
@@ -332,8 +335,11 @@ LongLongSuffix
 
 // (6.4.4.2) floating-constant
 FloatingConstant
-  = DecimalFloatingConstant
-    { throwNotImplemented("decimal floating constant"); }
+  = a:DecimalFloatingConstant
+    { return makeNode("FloatingConstant", {
+      value: a,
+      isDecimal: true
+    }) }
   / HexadecimalFloatingConstant
     { throwNotImplemented("hex floating constant"); }
 
@@ -845,6 +851,7 @@ ConstantExpression
 Declaration
   = a:DeclarationSpecifiers b:InitDeclaratorList? SEMI
     {
+      
       if (a.includes("typedef")) {
         b.forEach(i => i.declarator.forEach(j => {
           if (j.partType === "identifier") addTypedefName(j.name);
@@ -931,7 +938,7 @@ TypeSpecifier
   / INT
   / LONG
   / FLOAT
-    { throwNotImplemented("floating type"); }
+    // { throwNotImplemented("floating type"); }
   / DOUBLE
     { throwNotImplemented("floating type"); }
   / SIGNED

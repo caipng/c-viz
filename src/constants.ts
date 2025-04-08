@@ -21,6 +21,13 @@ export const LLONG_MIN = -((BigInt(1) << BigInt(63)) - BigInt(1));
 export const LLONG_MAX = (BigInt(1) << BigInt(63)) - BigInt(1);
 export const ULLONG_MAX = (BigInt(1) << BigInt(64)) - BigInt(1);
 
+export const FLOAT_MIN = -3.4028235e+38;
+export const FLOAT_MAX = 3.4028235e+38;
+
+export const POS_INF = Number.POSITIVE_INFINITY;
+export const NEG_INF = Number.NEGATIVE_INFINITY;
+export const NAN = Number.NaN;
+
 // Size in bytes
 // =====================================
 export const CHAR_SIZE = 1;
@@ -34,6 +41,9 @@ export const LONG_SIZE = 4;
 export const ULONG_SIZE = LONG_SIZE;
 export const LLONG_SIZE = 8;
 export const ULLONG_SIZE = LLONG_SIZE;
+
+export const FLOAT_SIZE = 4;
+export const DOUBLE_SIZE = 8;
 
 // Alignment requirements
 // https://en.cppreference.com/w/cpp/language/object#Alignment
@@ -51,3 +61,7 @@ export const ULONG_ALIGN = LONG_ALIGN;
 export const LLONG_ALIGN = 1 << 3; // windows and linux differs
 export const ULLONG_ALIGN = LLONG_ALIGN;
 export const MAX_ALIGN = LLONG_ALIGN;
+
+export const FLOAT_ALIGN = 1 << 2; // 4 byte alignment
+export const DOUBLE_ALIGN = 1 << 3; // 8 byte alignment
+export const LONG_DOUBLE_ALIGN = 1 << 3; // 8 byte alignment
